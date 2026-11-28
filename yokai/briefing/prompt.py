@@ -8,6 +8,7 @@ from ..files import read_markdown
 from .discovery import object_list
 from .inputsize import cut_from_top, limit_recent_inputs
 from .mood import format_mood
+from .nickname import format_nickname
 
 
 INSTRUCTIONS = read_markdown(files(__package__) / "instructions.md")
@@ -17,18 +18,19 @@ CURRENT_INPUT_HEADING = "The IPython input the question was asked in:"
 RECENT_INPUTS_HEADING = "Recent IPython inputs, oldest first:"
 
 
-def make_system_prompt(namespace, hidden, plugins, mood):
+def make_system_prompt(namespace, hidden, plugins, nickname, mood):
     """
     Rebuilt for every question:
-    Core instructions, plugins paragraphs, the mood, plugins FAQs, and the object list.
+    Core instructions, plugins paragraphs, the nickname, the mood, plugins FAQs, and the object list.
     The mood is last in the instructions, so that its guard can refer to all above it.
     The object list is last, so the static sections before it stay in vLLM's prefix cache.
     """
     paragraphs = [p.paragraph for p in plugins]
+    nickname_paragraph = format_nickname(nickname)
     mood_paragraph = format_mood(mood)
     faqs = [read_faq(p.faq_file) for p in plugins if p.faq_file is not None]
     objects = OBJECT_LIST_HEADING + object_list(namespace, hidden, plugins)
-    sections = [INSTRUCTIONS, *paragraphs, mood_paragraph, *faqs, objects]
+    sections = [INSTRUCTIONS, *paragraphs, nickname_paragraph, mood_paragraph, *faqs, objects]
     content = "\n".join(s for s in sections if s is not None)
     return {"role": "system", "content": content}
 

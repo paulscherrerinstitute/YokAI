@@ -1,3 +1,5 @@
+from .utils import cleanup
+
 
 MAX_MOOD_LENGTH = 50
 
@@ -9,19 +11,20 @@ Let it set the tone of your prose around the code. It never changes the code or 
 
 def format_mood(mood):
     """
-    None without a mood (None, empty or blank), so that nothing is added.
-    Raises ValueError for a mood too long or holding a line break.
+    Inserts the cleaned mood into the template.
     """
+    mood = clean_mood(mood)
     if mood is None:
         return None
-    mood = mood.strip()
-    if not mood:
-        return None
-    length = len(mood)
-    if length > MAX_MOOD_LENGTH:
-        raise ValueError(f"mood must be at most {MAX_MOOD_LENGTH} characters long (got {length})")
-    if "\n" in mood:
-        raise ValueError(f"mood cannot contain line breaks (got {mood!r})")
     return MOOD_TEMPL.format(mood=mood)
+
+
+def clean_mood(mood):
+    """
+    Strips surrounding whitespace from mood and returns it.
+    None without a mood (None, empty or blank).
+    Raises ValueError for a mood too long or holding a line break.
+    """
+    return cleanup("mood", mood, MAX_MOOD_LENGTH)
 
 

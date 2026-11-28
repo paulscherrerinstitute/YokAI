@@ -3,8 +3,9 @@ from openai import OpenAIError
 
 from .briefing import (
     INTERRUPTED_REASON,
+    clean_mood,
+    clean_nickname,
     failed_reason,
-    format_mood,
     make_system_prompt,
     make_unanswered_note,
     make_user_message,
@@ -19,18 +20,21 @@ from .magic import check_magic_name, register_magic
 from .tokenstore import read_token
 
 
-INTERRUPTED_MESSAGE = "YokAI was interrupted; the conversation is unchanged."
+INTERRUPTED_MESSAGE_TEMPL = "{nickname} was interrupted; the conversation is unchanged."
 
 
 class YokAI:
 
-    def __init__(self, url=DEFAULT_URL, model=DEFAULT_MODEL, *, plugins=(), magic=DEFAULT_MAGIC_NAME, mood=None):
-        # checks first, so that a bad name or mood registers nothing and builds no client
+    def __init__(self, url=DEFAULT_URL, model=DEFAULT_MODEL, *, plugins=(), magic=DEFAULT_MAGIC_NAME, name=None, mood=None):
+        # checks first, so that a bad magic name, nickname or mood
+        # registers nothing and builds no client
         check_magic_name(magic)
-        format_mood(mood)
+        clean_nickname(name)
+        clean_mood(mood)
         self.url = url
         self.model = model
         self.plugins = tuple(plugins)
+        self.name = name
         self.mood = mood
         self.client = make_client(url)
         shell = get_ipython()
@@ -49,7 +53,8 @@ class YokAI:
         shell = self.shell
         namespace = shell.user_ns
         hidden = shell.user_ns_hidden
-        system_prompt = make_system_prompt(namespace, hidden, self.plugins, self.mood)
+        system_prompt = make_system_prompt(namespace, hidden, self.plugins, self.name, self.mood)
+        nickname = clean_nickname(self.name) or "YokAI"
         inputs = namespace["In"]
 
         # IPython adds an input to In before running it: the last is this question's
@@ -64,7 +69,7 @@ class YokAI:
         earlier_messages = [system_prompt, *self.conversation]
 
         try:
-            with frontend.progress():
+            with frontend.progress(nickname):
                 answer = self._request_answer(earlier_messages)
         except QuestionFailed as exc:
             description = str(exc)
@@ -73,7 +78,8 @@ class YokAI:
             self.unanswered.append((question, reason))
             return
         except KeyboardInterrupt:
-            frontend.show_error(INTERRUPTED_MESSAGE)
+            interrupted_message = INTERRUPTED_MESSAGE_TEMPL.format(nickname=nickname)
+            frontend.show_error(interrupted_message)
             self.unanswered.append((question, INTERRUPTED_REASON))
             return
 

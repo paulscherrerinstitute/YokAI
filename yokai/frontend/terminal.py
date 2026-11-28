@@ -1,8 +1,9 @@
 from rich.console import Console
 from rich.markdown import CodeBlock, Markdown
+from rich.markup import escape
 from rich.syntax import Syntax
 
-from .common import PROGRESS_STATUS
+from .common import make_progress_status
 
 
 class TerminalFrontend:
@@ -14,8 +15,10 @@ class TerminalFrontend:
     def __init__(self):
         self.console = Console()
 
-    def progress(self):
-        return self.console.status(PROGRESS_STATUS)
+    def progress(self, nickname):
+        status = make_progress_status(nickname)
+        status = escape(status)
+        return self.console.status(status)
 
     def show_tool_call(self, text):
         self.console.print(text, style="dim", markup=False, highlight=False)
