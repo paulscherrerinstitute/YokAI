@@ -4,8 +4,6 @@ from uuid import uuid4
 
 from IPython import display
 
-from .common import make_progress_status
-
 
 MIN_FENCE_LENGTH = 3
 
@@ -20,8 +18,8 @@ class NotebookFrontend:
         self.progress_area = None
 
     @contextmanager
-    def progress(self, nickname):
-        self.progress_area = ProgressArea(nickname)
+    def progress(self, status):
+        self.progress_area = ProgressArea(status)
         try:
             yield
         finally:
@@ -48,9 +46,9 @@ class ProgressArea:
     only the tool-call lines once it ends.
     """
 
-    def __init__(self, nickname):
+    def __init__(self, status):
         self.display_id = uuid4().hex
-        self.status = make_progress_status(nickname)
+        self.status = status
         self.tool_call_lines = []
         text = as_plain_text([self.status])
         display.display(text, display_id=self.display_id)

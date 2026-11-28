@@ -3,8 +3,6 @@ from rich.markdown import CodeBlock, Markdown
 from rich.markup import escape
 from rich.syntax import Syntax
 
-from .common import make_progress_status
-
 
 class TerminalFrontend:
     """
@@ -15,8 +13,7 @@ class TerminalFrontend:
     def __init__(self):
         self.console = Console()
 
-    def progress(self, nickname):
-        status = make_progress_status(nickname)
+    def progress(self, status):
         status = escape(status)
         return self.console.status(status)
 

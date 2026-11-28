@@ -4,8 +4,6 @@ from tokenize import DEDENT, INDENT
 from IPython.core.inputtransformer2 import make_tokens_by_line
 from IPython.core.magic import no_var_expand
 
-from .defaults import DEFAULT_MAGIC_NAME
-
 
 MAGIC_USAGE_TEMPL = """\
 Usage: %{name} <question>, or %%{name} with the question in the cell
@@ -19,9 +17,6 @@ For a question over several lines (e.g. with a pasted traceback):
     %%{name} why did this fail?
     <traceback>
 """
-
-#TODO: move to tests
-MAGIC_USAGE = MAGIC_USAGE_TEMPL.format(name=DEFAULT_MAGIC_NAME)
 
 
 def check_magic_name(name):

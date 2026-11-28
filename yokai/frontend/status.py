@@ -1,6 +1,8 @@
 import random
 
 
+BORING_ACTIVITY = "is thinking"
+
 PROGRESS_ACTIVITIES = (
     "assumes a spherical cow",
     "attempts to make the Kessel Run in less than twelve parsecs",
@@ -41,11 +43,12 @@ PROGRESS_ACTIVITIES = (
 )
 
 
-def make_progress_status(nickname):
+def make_progress_status(nickname, boring):
     """
-    The status shown while a question runs: one activity, picked at random per question
+    The status shown while a question runs:
+    the fixed activity if boring, else one picked at random per question
     """
-    activity = random.choice(PROGRESS_ACTIVITIES)
+    activity = BORING_ACTIVITY if boring else random.choice(PROGRESS_ACTIVITIES)
     return f"{nickname} {activity} …"
 
 

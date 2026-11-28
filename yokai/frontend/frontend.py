@@ -12,7 +12,7 @@ def choose_frontend(shell):
     A Jupyter kernel's shell gets the notebook frontend,
     any other shell or none, the terminal frontend.
     A frontend has four operations:
-    - progress(nickname) (a context manager for the whole question)
+    - progress(status) (a context manager for the whole question)
     - show_tool_call(text)
     - show_answer(text)
     - show_error(text)

@@ -15,7 +15,7 @@ from .briefing import (
 )
 from .client import AuthorizedClient, describe_error, make_client, request_answer, without_thinking
 from .defaults import DEFAULT_MAGIC_NAME, DEFAULT_MODEL, DEFAULT_URL
-from .frontend import choose_frontend
+from .frontend import choose_frontend, make_progress_status
 from .magic import check_magic_name, register_magic
 from .tokenstore import read_token
 
@@ -25,7 +25,10 @@ INTERRUPTED_MESSAGE_TEMPL = "{nickname} was interrupted; the conversation is unc
 
 class YokAI:
 
-    def __init__(self, url=DEFAULT_URL, model=DEFAULT_MODEL, *, plugins=(), magic=DEFAULT_MAGIC_NAME, name=None, mood=None):
+    def __init__(
+        self, url=DEFAULT_URL, model=DEFAULT_MODEL, *,
+        plugins=(), magic=DEFAULT_MAGIC_NAME, name=None, mood=None, boring=True
+    ):
         # checks first, so that a bad magic name, nickname or mood
         # registers nothing and builds no client
         check_magic_name(magic)
@@ -36,6 +39,7 @@ class YokAI:
         self.plugins = tuple(plugins)
         self.name = name
         self.mood = mood
+        self.boring = boring
         self.client = make_client(url)
         shell = get_ipython()
         self.shell = shell
@@ -67,9 +71,10 @@ class YokAI:
         unanswered_note = make_unanswered_note(self.unanswered, question)
         self.last = [make_user_message(question, unanswered_note, current_input, recent_inputs)]
         earlier_messages = [system_prompt, *self.conversation]
+        progress_status = make_progress_status(nickname, self.boring)
 
         try:
-            with frontend.progress(nickname):
+            with frontend.progress(progress_status):
                 answer = self._request_answer(earlier_messages)
         except QuestionFailed as exc:
             description = str(exc)
