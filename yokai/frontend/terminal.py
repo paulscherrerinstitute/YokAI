@@ -3,6 +3,15 @@ from rich.markdown import CodeBlock, Markdown
 from rich.markup import escape
 from rich.syntax import Syntax
 
+from .contextusage import CRITICAL, HIGH, NORMAL
+
+
+CONTEXT_USAGE_STYLES = {
+    NORMAL: "dim",
+    HIGH: "yellow",
+    CRITICAL: "red"
+}
+
 
 class TerminalFrontend:
     """
@@ -19,6 +28,10 @@ class TerminalFrontend:
 
     def show_tool_call(self, text):
         self.console.print(text, style="dim", markup=False, highlight=False)
+
+    def show_context_usage(self, text, level):
+        style = CONTEXT_USAGE_STYLES[level]
+        self.console.print(text, style=style, markup=False, highlight=False)
 
     def show_answer(self, text):
         md = CopyPasteSafeMarkdown(text)

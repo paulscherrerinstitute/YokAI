@@ -13,9 +13,16 @@ from .briefing import (
     read_recent_inputs,
     record_asked_from
 )
-from .client import AuthorizedClient, describe_error, make_client, request_answer, without_thinking
+from .client import (
+    AuthorizedClient,
+    describe_error,
+    make_client,
+    read_window_size,
+    request_answer,
+    without_thinking
+)
 from .defaults import DEFAULT_MAGIC_NAME, DEFAULT_MODEL, DEFAULT_URL
-from .frontend import choose_frontend, make_progress_status
+from .frontend import choose_frontend, make_context_usage, make_progress_status, read_count
 from .magic import check_magic_name, register_magic
 from .tokenstore import read_token
 
@@ -27,7 +34,7 @@ class YokAI:
 
     def __init__(
         self, url=DEFAULT_URL, model=DEFAULT_MODEL, *,
-        plugins=(), magic=DEFAULT_MAGIC_NAME, name=None, mood=None, boring=True
+        plugins=(), magic=DEFAULT_MAGIC_NAME, name=None, mood=None, boring=True, thinking=None
     ):
         # checks first, so that a bad magic name, nickname or mood
         # registers nothing and builds no client
@@ -40,6 +47,7 @@ class YokAI:
         self.name = name
         self.mood = mood
         self.boring = boring
+        self.thinking = thinking
         self.client = make_client(url)
         shell = get_ipython()
         self.shell = shell
@@ -48,6 +56,7 @@ class YokAI:
         self.conversation = []
         self.last = []
         self.unanswered = []
+        self.window_sizes = {}
         # In[0] is always "", so the first question gets the inputs from In[1] on
         self.previous_question_at = 0
 
@@ -75,7 +84,12 @@ class YokAI:
 
         try:
             with frontend.progress(progress_status):
-                answer = self._request_answer(earlier_messages)
+                # the token store is read at each question, so that the instance never holds
+                # a token and storing or removing one takes effect at the next question
+                client = AuthorizedClient(self.client, read_token(self.url))
+                model = self.model
+                answer, usage = self._request_answer(client, model, earlier_messages)
+                context_usage = self._make_context_usage(client, model, usage)
         except QuestionFailed as exc:
             description = str(exc)
             reason = failed_reason(description)
@@ -92,21 +106,22 @@ class YokAI:
         self.conversation.extend(without_thinking(self.last))
         self.unanswered = []
         self.previous_question_at = asked_at
+        if context_usage is not None:
+            text, level = context_usage
+            frontend.show_context_usage(text, level)
         frontend.show_answer(answer["content"])
 
 
-    def _request_answer(self, earlier_messages):
+    def _request_answer(self, client, model, earlier_messages):
         """
         Raises QuestionFailed with a description of the request error.
         Describing the error can read the model list, so ctrl-c must be caught around it.
-        The token store is read at each question, so that the instance never holds a token
-        and storing or removing one takes effect at the next question.
         """
-        authorized_client = AuthorizedClient(self.client, read_token(self.url))
         try:
             return request_answer(
-                authorized_client,
-                self.model,
+                client,
+                model,
+                self.thinking,
                 earlier_messages,
                 self.last,
                 self.shell.user_ns,
@@ -114,8 +129,37 @@ class YokAI:
                 self.frontend
             )
         except OpenAIError as exc:
-            description = describe_error(exc, authorized_client, self.url, self.model)
+            description = describe_error(exc, client, self.url, model)
             raise QuestionFailed(description) from exc
+
+
+    def _make_context_usage(self, client, model, usage):
+        """
+        Returns the line to show after the answer and its level,
+        or None if the usage has no count.
+        Reads the window's size only for a count.
+        """
+        count = read_count(usage)
+        if count is None:
+            return None
+        window_size = self._window_size(client, model)
+        return make_context_usage(count, window_size)
+
+
+    def _window_size(self, client, model):
+        """
+        Returns the model's window size, read once and remembered, None included.
+        A failed or interrupted read is not remembered, so that the next question reads again.
+        The size only adds to the line, so neither may cost the user the answer.
+        """
+        if model in self.window_sizes:
+            return self.window_sizes[model]
+        try:
+            window_size = read_window_size(client, model)
+        except (Exception, KeyboardInterrupt):
+            return None
+        self.window_sizes[model] = window_size
+        return window_size
 
 
     def reset(self):

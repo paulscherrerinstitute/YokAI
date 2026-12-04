@@ -11,9 +11,10 @@ def choose_frontend(shell):
     Chooses how YokAI shows its output from the shell's class.
     A Jupyter kernel's shell gets the notebook frontend,
     any other shell or none, the terminal frontend.
-    A frontend has four operations:
+    A frontend has five operations:
     - progress(status) (a context manager for the whole question)
     - show_tool_call(text)
+    - show_context_usage(text, level)
     - show_answer(text)
     - show_error(text)
     """
