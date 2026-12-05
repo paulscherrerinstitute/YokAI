@@ -2,7 +2,7 @@ from setuptools import setup, find_packages
 
 setup(
     name="yokai",
-    version="0.1.4",
+    version='0.1.5',
     url="https://github.com/paulscherrerinstitute/YokAI",
     description="LLM assistant for interactive IPython sessions",
     author="Paul Scherrer Institute",
