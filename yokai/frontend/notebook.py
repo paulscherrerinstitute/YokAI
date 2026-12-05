@@ -27,6 +27,8 @@ SPINNER_STYLE = """<style>
 
 SPINNER = '<span class="yokai-spinner"></span>'
 
+PRE_STYLE = "margin: 0"
+
 CONTEXT_USAGE_COLORS = {
     NORMAL:   None,
     HIGH:     "var(--jp-warn-color0, #bf8803)",
@@ -51,7 +53,6 @@ class NotebookFrontend:
             yield
         finally:
             self.progress_area.end()
-            self.progress_area = None
 
     def show_tool_call(self, text):
         # called only inside progress(), so progress_area is set
@@ -59,7 +60,7 @@ class NotebookFrontend:
 
     def show_context_usage(self, text, level):
         color = CONTEXT_USAGE_COLORS[level]
-        display.display(ContextUsage(text, color))
+        self.progress_area.add_context_usage(text, color)
 
     def show_answer(self, text):
         display.display(display.Markdown(text))
@@ -73,75 +74,110 @@ class NotebookFrontend:
 class ProgressArea:
     """
     One output area, updated in place through its display ID:
-    The status line, with a spinner, above the tool-call lines while the question runs,
-    only the tool-call lines once it ends.
+    A head line above the tool-call lines,
+    all in one HTML <pre>, so that the lines keep their font and size throughout.
+    The head is the status, with a spinner, while the question runs,
+    none once it ends, and the context usage once the question is answered.
     """
 
     def __init__(self, status):
         self.display_id = uuid4().hex
-        self.status = status
+        self.head = StatusLine(status)
         self.tool_call_lines = []
-        running = RunningProgress(self.status, self.tool_call_lines)
-        display.display(running, display_id=self.display_id)
+        display.display(self.make_lines(), display_id=self.display_id)
 
     def add_tool_call(self, text):
-        self.tool_call_lines.append(text)
-        running = RunningProgress(self.status, self.tool_call_lines)
-        self.show(running)
+        self.tool_call_lines.append(Line(text))
+        self.update()
 
     def end(self):
-        text = as_plain_text(self.tool_call_lines)
-        self.show(text)
+        self.head = None
+        self.update()
 
-    def show(self, obj):
-        display.update_display(obj, display_id=self.display_id)
+    def add_context_usage(self, text, color):
+        self.head = ContextUsageLine(text, color)
+        self.update()
+
+    def update(self):
+        display.update_display(self.make_lines(), display_id=self.display_id)
+
+    def make_lines(self):
+        lines = self.tool_call_lines
+        if self.head is not None:
+            lines = [self.head, *lines]
+        if lines:
+            # add an empty line to set the progress apart from the answer
+            lines = [*lines, Line()]
+        return Lines(lines)
 
 
 
-class RunningProgress:
+class Lines:
     """
-    The status above the tool-call lines,
-    as HTML with a spinner before the status and as plain text for front ends that show no HTML
+    Lines as HTML in one <pre> and as plain text for front ends that show no HTML
     """
 
-    def __init__(self, status, tool_call_lines):
-        self.lines = [status, *tool_call_lines]
+    def __init__(self, lines):
+        self.lines = lines
 
     def __repr__(self):
-        return "\n".join(self.lines)
+        return "\n".join(line.text for line in self.lines)
 
     def _repr_html_(self):
-        text = html.escape(repr(self))
-        return f"{SPINNER_STYLE}<pre>{SPINNER} {text}</pre>"
+        content = "\n".join(line.to_html() for line in self.lines)
+        return make_pre(content)
 
 
 
-class ContextUsage:
+class Line:
     """
-    The context usage line, at every level as HTML and as plain text,
-    so that it always looks the same way:
-    - as HTML, monospace like the tool-call lines, in its color if it has one.
-    - as plain text, for front ends that show no HTML, the bare line.
+    A line as plain text and escaped HTML.
+    An empty line by default (uses a single space to be rendered).
+    """
+
+    def __init__(self, text=" "):
+        self.text = text
+
+    def to_html(self):
+        return html.escape(self.text)
+
+
+
+class StatusLine(Line):
+    """
+    The status, with a spinner before it, in HTML
+    """
+
+    def to_html(self):
+        text = super().to_html()
+        return f"{SPINNER_STYLE}{SPINNER} {text}"
+
+
+
+class ContextUsageLine(Line):
+    """
+    The context usage line, in HTML, in its color if it has one
     """
 
     def __init__(self, text, color):
-        self.text = text
+        super().__init__(text)
         self.color = color
 
-    def __repr__(self):
-        return self.text
-
-    def _repr_html_(self):
-        text = html.escape(self.text)
+    def to_html(self):
+        text = super().to_html()
         if self.color is None:
-            return f"<pre>{text}</pre>"
-        return f'<pre style="color: {self.color}">{text}</pre>'
+            return text
+        return f'<span style="color: {self.color}">{text}</span>'
 
 
 
-def as_plain_text(lines):
-    text = "\n".join(lines)
-    return display.Pretty(text)
+def make_pre(content):
+    """
+    A <pre> around content, already HTML, without margins:
+    JupyterLab gives a <pre> directly in an output 1.5em above and below and 2em at the sides,
+    and these add up between outputs.
+    """
+    return f'<pre style="{PRE_STYLE}">{content}</pre>'
 
 
 def make_text_block(text):
